@@ -409,10 +409,10 @@ def Schedule_process(request):
                   
                    },status=200)
 
-
 @api_view(['GET'])
 def Schedule_view(request):
         view_detail =schedule.objects.all()
+        view_process = schedule_process.objects.all()
 
         if not view_detail:
             return Response({"msg":"data not found"},status=400)
@@ -423,12 +423,20 @@ def Schedule_view(request):
                     "planning_date":show.planning_date,
                     "date_of_delivery":show.date_of_delivery,
                     "date_of_inspection":show.date_of_inspection,
-                    "process_date":show.process_date,
-                    "cycle_time":show.cycle_time,
-                    "operator_name":show.operator_name,
-                    "remark":show.remark
+                
                 })
-        return Response(view)
+
+        process=[]
+        for proc in view_process:
+            process.append({
+            "schedule_name":proc.schedule_name.id,
+            "process_date":proc.process_date,
+            "cycle_time":proc.cycle_time,
+            "operator_name":proc.operator_name,
+            "remark":proc.remark
+            })
+        return Response({"schedule":view,
+                        "schedule_process":process},status=200)
     
 @api_view(["GET"])
 def product_qa_view(request):
