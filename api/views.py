@@ -380,10 +380,12 @@ def Schedule_add(request):
 
 
 
+
 # product page
 @api_view(['POST'])
 def Schedule_process(request):
     schedule_id=request.data.get("schedule_name")
+    process =request.data.get("process")
     process_date = request.data.get("process_date")
     cycle_time = request.data.get("cycle_time")
     operator_name = request.data.get("operator_name")
@@ -393,6 +395,7 @@ def Schedule_process(request):
     
     schedule_add = schedule_process.objects.create(
         schedules_id=schedules,
+        process = process,
         process_date= process_date,
         cycle_time =cycle_time,
         operator_name = operator_name,
@@ -430,6 +433,7 @@ def Schedule_view(request):
         for proc in view_process:
             process.append({
             "schedule_name":proc.schedule_name.id,
+            "process":proc.process,
             "process_date":proc.process_date,
             "cycle_time":proc.cycle_time,
             "operator_name":proc.operator_name,
@@ -437,7 +441,7 @@ def Schedule_view(request):
             })
         return Response({"schedule":view,
                         "schedule_process":process},status=200)
-    
+
 @api_view(["GET"])
 def product_qa_view(request):
     prod_view = product_details.objects.all()
