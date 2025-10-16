@@ -557,16 +557,15 @@ def get_role_count(request):
     count_qa =QA.objects.count()
     count_product =product.objects.count()
     count_accountent=accountent.objects.count()
+    count_product_total=product_details.objects.count()
     return Response({"count":count_role,
                      "count_QA":count_qa,
                      "count_product":count_product,
-                     "count_accountent":count_accountent
+                     "count_accountent":count_accountent,
+                     "Total Product":count_product_total
                      },status=200)
 
-@api_view(['GET'])
-def total_product(request):
-    count_product=product_details.objects.count()
-    return Response({"Total Product":count_product},status=200)  
+
             
 
 

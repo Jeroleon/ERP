@@ -140,7 +140,6 @@ class schedule_process(models.Model):
     cycle_time = models.TimeField(null=True, blank=True)
     operator_name = models.CharField(max_length=100, null=True, blank=True)
     remark = models.CharField(max_length=100, blank=True, null=True)
-e
 
 #account
 class account_page(models.Model):
