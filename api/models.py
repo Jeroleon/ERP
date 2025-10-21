@@ -56,7 +56,6 @@ class Admin(models.Model):
 
 #product 
 class product_details(models.Model):
-
     Company_name = models.CharField(max_length=30,null=True,blank=True)
     serial_number = models.CharField(max_length=30,null=True,blank=True)
     date=models.DateField(auto_now_add=True)
@@ -64,7 +63,8 @@ class product_details(models.Model):
     Customer_No = models.CharField(max_length=30,null=True,blank=True)
     Customer_date = models.DateField(null=True,blank=True)
     mobile = models.CharField(max_length=30,null=True,blank=True)
-    status=models.CharField(max_length=30,null=True,blank=True)
+    status=models.CharField(max_length=30,null=True,blank=True,default="incomplete")
+   
 
     def __str__(self):
         return f"{self.Company_name} -{self.serial_number}--{self.id}"
@@ -102,7 +102,7 @@ class plan_product(models.Model):
     status = models.CharField(max_length=20,default="incomplete")
 
     def __str__(self):
-        return f"{self.program_no}"
+        return f"{self.program_no}-{self.id}"
     
 
     def save(self, *args, **kwargs):
@@ -121,28 +121,58 @@ class plan_product(models.Model):
    
     
 #product
-    
-#product
 class schedule(models.Model):
+    product_plan_id =models.ForeignKey(plan_product,on_delete=models.CASCADE)
     commitment_date = models.DateField(auto_now_add=False)
     planning_date = models.DateField(auto_now_add=False)
     date_of_inspection = models.DateField(auto_now_add=False)
     date_of_delivery = models.DateField(auto_now_add=False)
+ 
 
 
     def __str__(self):
-        return f"Schedule on {self.commitment_date}"
-#product_process  
+        return f"Schedule on {self.commitment_date}--{self.id}"
+    
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+
+        if self.product_plan_id:  
+            if all([ self.commitment_date, self.planning_date, self.date_of_inspection, self.date_of_delivery]):
+                self.product_plan_id.status = "complete"
+            else:
+                self.product_plan_id.status = "incomplete"
+
+            self.product_plan_id.save()
+
+#product_process 
 class schedule_process(models.Model):
+    product_id = models.ForeignKey(product_details, on_delete=models.CASCADE, null=True, blank=True)
     schedule_name=models.ForeignKey(schedule,on_delete=models.CASCADE,null=True,blank=True)
-    process =models.CharField(max_length=100,null=True,blank=True)
     process_date = models.DateField(auto_now_add=False)
     cycle_time = models.TimeField(null=True, blank=True)
     operator_name = models.CharField(max_length=100, null=True, blank=True)
     remark = models.CharField(max_length=100, blank=True, null=True)
+    status = models.CharField(max_length=100,null=True,blank=True,default="incomplete")
+   
 
-#account
+    def save(self, *args, **kwargs):
+        # 🪄 Automatically link product_id from schedule
+        if self.schedule_name and self.schedule_name.product_plan_id:
+            self.product_id = self.schedule_name.product_plan_id.product_detail
+        super().save(*args, **kwargs)
+
+                
+
+
+
+
+    #account
+
+
+
 class account_page(models.Model):
+    product_id = models.ForeignKey(product_details,on_delete=models.CASCADE,null=True,blank=True)
+    schedule_processs=models.ForeignKey(schedule_process,on_delete=models.CASCADE,null=True,blank=True)
     inv_on = models.CharField(max_length=100,null=True,blank =True)
     Date = models.DateField(auto_now_add=True)
     Amount = models.DecimalField(max_length=100,null=True,blank=True,decimal_places=2,max_digits=10,default=0)
@@ -152,8 +182,21 @@ class account_page(models.Model):
     process_plan = models.CharField(max_length=100,null=True,blank=True)
     process_approve=models.CharField(max_length=100,null=True,blank=True)
     remark = models.CharField(max_length=50,null=True,blank=True)
+    status =models.CharField(max_length=20,)
 
     def __Str__(self):
         return self.inv_on
+    
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+
+        if self.schedule_processs:  
+            if all([ self.inv_on, self.Date, self.Amount, self.mode_of_pay,self.mat_inspected,self.mat_received,self.process_plan,self.process_approve,self.remark]):
+                self.schedule_processs.status = "complete"
+            else:
+                self.schedule_processs.status = "incomplete"
+
+            self.schedule_processs.save()
+
 
 

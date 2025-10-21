@@ -1,6 +1,7 @@
 from django.contrib import admin
 from .models import role1,accountent,product,QA,Admin,schedule,product_details,plan_product,product_material,schedule_process
 from .models import product_options
+from .models import schedule_process,account_page
 
 # Register your models here.
 
@@ -19,3 +20,5 @@ admin.site.register(plan_product)
 admin.site.register(product_material)
 admin.site.register(product_options)
 admin.site.register(schedule_process)
+admin.site.register(account_page)
+

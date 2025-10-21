@@ -12,7 +12,7 @@ urlpatterns = [
     path("update_product_status/<int:id>/",views.update_product_status,name="update_product_status"),
     path("delete_product/<int:id>/",views.delete_product,name="delete_product"),
     path("qa_view/",views.qa_view,name="qa_view"),
-    path("plan_product/",views.add_plan_product,name="plan_product"),
+    path("add_plan_product/",views.add_plan_product,name="plan_product"),
     path("get_plan_product/",views.get_plan_products,name="get_plan_product"),
     path("add_product_material/",views.add_product_material,name="add_product_material"),
     path("get_product_material/",views.get_product_materials,name="get_product_material"),
@@ -24,11 +24,11 @@ urlpatterns = [
     path("add_account/",views.add_account,name="create_account"),
     path("account_view/",views.account_view,name="account_view"),
     path("get_role_count/",views.get_role_count,name="get_role_count"),
-    path("Schedule_process/",views.Schedule_process,name="Schedule_process")
-   
-   
-   
-   
+    # path("total_product/",views.total_product,name="total_product"),
+    path("Schedule_process/",views.Schedule_process,name="Schedule_process"),
+    #admin
+    path("over_all_details/",views.over_all_details,name="over_all_details"),
+    path("get_product_details",views.get_product_details,name="Product details")
    
 
   

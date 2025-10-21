@@ -1,10 +1,13 @@
 from django.shortcuts import render
 from rest_framework.response import Response
 from .models import role1,QA,Admin,accountent,product,product_details,plan_product,product_material,product_details
-from .models import product_options,schedule
+from .models import product_options,schedule,account_page,schedule_process
 from rest_framework import status
 from .serializers  import role1Serializer,product_detailsSerializer
 from rest_framework.decorators import api_view
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
 
 # Create your views here.
 @api_view(['POST'])
@@ -41,6 +44,7 @@ def single_login(request):
     }, status=status.HTTP_200_OK)
 
 
+permission_classes([IsAuthenticated])
 @api_view(['GET'])
 def get_user_data(request):
     get_data =role1.objects.all()
@@ -58,7 +62,6 @@ def admin_single_signup(request):
     username =request.data.get("username")
     email = request.data.get("email")
     password = request.data.get("password")
-
     role_type =request.data.get("role_type")
 
 
@@ -165,7 +168,11 @@ def add_product_details(request):
         "status":"pending"
     },status=200)
 
-
+@api_view(['GET'])
+def get_product_details(request):
+    product_data=product_details.objects.all()
+    serializer =product_detailsSerializer(product_data,many=True)
+    return Response(serializer.data)
 
     
 @api_view(['PUT'])
@@ -290,7 +297,6 @@ def qa_view(request):
         })
     return Response(get)
 
-
 @api_view(['POST'])
 def add_plan_product(request):
     product_id = request.data.get("product_detail")
@@ -351,17 +357,20 @@ def get_plan_products(request):
 
 
 # product page
-
-# product page
 @api_view(['POST'])
 def Schedule_add(request):
-    commitment_date = request.data.get("commitment_Date")
+    product_id=request.data.get("product_plan_id")
+    commitment_date = request.data.get("commitment_date")
     planning_date = request.data.get("planning_date")
     date_of_inspection = request.data.get("date_of_inspection")
     date_of_delivery = request.data.get("date_of_delivery")
+
+    plan=plan_product.objects.get(id=product_id)
+
     
     
     schedule_add = schedule.objects.create(
+        product_plan_id= plan,
         commitment_date= commitment_date,
         planning_date =planning_date,
         date_of_inspection = date_of_inspection,
@@ -370,6 +379,7 @@ def Schedule_add(request):
     )
 
     return Response({"msg":"product schedule create successfully",
+                     "product_plan":plan.id,
                      "commitment_Date":commitment_date,
                      "planning_date":planning_date,
                      "date_of_delivery":date_of_delivery,
@@ -377,34 +387,36 @@ def Schedule_add(request):
                   
                    },status=200)
 
-
-
-
-
 # product page
 @api_view(['POST'])
 def Schedule_process(request):
     schedule_id=request.data.get("schedule_name")
-    process =request.data.get("process")
     process_date = request.data.get("process_date")
     cycle_time = request.data.get("cycle_time")
     operator_name = request.data.get("operator_name")
     remark = request.data.get("remark")
     
-    schedules=schedule.objects.get(id=schedule_id)
+    try:
+        schedules = schedule.objects.get(product_plan_id__id=schedule_id)
+    except schedule.DoesNotExist:
+        return Response({"error": "Schedule not found."},
+                        status=status.HTTP_404_NOT_FOUND)
     
-    schedule_add = schedule_process.objects.create(
-        schedules_id=schedules,
-        process = process,
-        process_date= process_date,
-        cycle_time =cycle_time,
-        operator_name = operator_name,
-        remark= remark,
-       
-    )
+    # ✅ Create new schedule_process entry
+    try:
+        schedule_add = schedule_process.objects.create(
+            schedule_name=schedules,
+            process_date=process_date,
+            cycle_time=cycle_time,
+            operator_name=operator_name,
+            remark=remark,
+        )
+    except Exception as e:
+        return Response({"error": f"Failed to create schedule process: {str(e)}"}, status=500)
 
+    
     return Response({"msg":"process schedule create successfully",
-                     "schedules_id":schedules,
+                     "schedules_name":schedules.id,
                      "process_date":process_date,
                      "cycle_time":cycle_time,
                      "operator_name":operator_name,
@@ -414,83 +426,138 @@ def Schedule_process(request):
 
 @api_view(['GET'])
 def Schedule_view(request):
-        view_detail =schedule.objects.all()
-        view_process = schedule_process.objects.all()
+    schedules = schedule.objects.all()
 
-        if not view_detail:
-            return Response({"msg":"data not found"},status=400)
-        view=[]
-        for show in view_detail:
-                view.append({
-                    "commitment_Date":show.commitment_date,
-                    "planning_date":show.planning_date,
-                    "date_of_delivery":show.date_of_delivery,
-                    "date_of_inspection":show.date_of_inspection,
-                
-                })
+    if not schedules.exists():
+        return Response({"msg": "No schedule data found"}, status=400)
 
-        process=[]
-        for proc in view_process:
-            process.append({
-            "schedule_name":proc.schedule_name.id,
-            "process":proc.process,
-            "process_date":proc.process_date,
-            "cycle_time":proc.cycle_time,
-            "operator_name":proc.operator_name,
-            "remark":proc.remark
+    schedule_list = []
+    for sched in schedules:
+        # Fetch all related schedule_process for this schedule
+        processes = schedule_process.objects.filter(schedule_name=sched)
+
+        process_list = []
+        for proc in processes:
+            process_list.append({
+                "plan_product": proc.product_plan.id if proc.product_plan else None,
+                "process_date": proc.process_date,
+                "cycle_time": proc.cycle_time,
+                "operator_name": proc.operator_name,
+                "remark": proc.remark
             })
-        return Response({"schedule":view,
-                        "schedule_process":process},status=200)
+
+        schedule_list.append({
+            
+            "commitment_date": sched.commitment_date,
+            "planning_date": sched.planning_date,
+            "date_of_delivery": sched.date_of_delivery,
+            "date_of_inspection": sched.date_of_inspection,
+            "processes": process_list  # nested processes
+        })
+
+    return Response({
+        "msg": "Schedule data retrieved successfully",
+        "schedules": schedule_list
+    }, status=200)
 
 @api_view(["GET"])
 def product_qa_view(request):
-    prod_view = product_details.objects.all()
-    if not prod_view:
-        return Response({"msg":"prod not found"},status=400)
+        prod_view = product_details.objects.all()
+        qa_view =plan_product.objects.all()
+        schedule_view =schedule.objects.all()
+        schedule_view_process = schedule_process.objects.all()
+        account_page_qs = account_page.objects.all()
     
-    qa_view =plan_product.objects.all()
-    if not qa_view:
-        return Response({"msg":"qa not found"},status=400)
-    
-    prod = []
-    for ve in prod_view:
-        prod.append({
+
+        
+        product = [
+             {
             "product_id":ve.id,
-        "Company_name":ve.Company_name,
-        "serial_number":ve.serial_number,
-        "date":ve.date,
-        "Customer_name":ve.Customer_name,
-        "Customer_No":ve.Customer_No,
-        "Customer_date":ve.Customer_date,
-        "mobile":ve.mobile,
-        "status":ve.status
-            
+            "Company_name":ve.Company_name,
+            "serial_number":ve.serial_number,
+            "date":ve.date,
+            "Customer_name":ve.Customer_name,
+            "Customer_No":ve.Customer_No,
+            "Customer_date":ve.Customer_date,
+            "mobile":ve.mobile,
+            "status":ve.status
+             }
+            for ve in prod_view
+        ]
 
+        qa_details = [
+            {
+                "product_id":qv.product_detail.id,
+                "program_no": qv.program_no,
+                "lm_co1": qv.lm_co1,
+                "lm_co2": qv.lm_co2,
+                "lm_co3": qv.lm_co3,
+                "fm_co1": qv.fm_co1,
+                "fm_co2": qv.fm_co2,
+                "fm_co3": qv.fm_co3,
+                "status":qv.status
+            }
+            for qv in qa_view
+        ]
+
+        view=[
+            {
+                "product_id":show.product_plan_id.id,
+                "commitment_Date":show.commitment_date,
+                "planning_date":show.planning_date,
+                "date_of_delivery":show.date_of_delivery,
+                "date_of_inspection":show.date_of_inspection,          
+            }
+            for show in schedule_view
+        ]
+        sdl=[
+            {
+                "product_id": pro.product_id.id if pro.product_id else None,
+                "schedule_name": pro.schedule_name.id if pro.schedule_name else None,
+                "process_date":pro.process_date,
+                "cycle_time":pro.cycle_time,
+                "operator_name":pro.operator_name,
+                "remark":pro.remark,
+                "status":pro.status,
+            }
+            for pro in schedule_view_process
+        ]
+        account_page_list =[
+        {
+            "product_id_id":acc.product_id.id if acc.product_id else None,
+            "schedule_processs":acc.schedule_processs.id if acc.schedule_processs else None,
+            "inv_on":acc.inv_on,
+            "Date":acc.Date,
+            "Amount":acc.Amount,
+            "mode_of_pay":acc.mode_of_pay,
+            "mat_inspected":acc.mat_inspected,
+            "mat_received":acc.mat_received,
+            "process_plan":acc.process_plan,
+            "process_approve":acc.process_approve,
+            "remark":acc.remark,
+            "status":acc.status
+        }
+        for acc in account_page_qs
+
+    ]
+
+        return Response({
+            "msg": "All details viewed successfully",
+            "product":product,
+            "qa_details":qa_details,
+            "schedule_view":view,
+            "schedule_process":sdl,
+            "account_pages":account_page_list
         })
 
-    qa_details = []
-    for qv in qa_view:
-        qa_details.append({
-            "product_id": qv.product_detail.id if qv.product_detail else None,
-            "program_no": qv.program_no,
-            "lm_co1": qv.lm_co1,
-            "lm_co2": qv.lm_co2,
-            "lm_co3": qv.lm_co3,
-            "fm_co1": qv.fm_co1,
-            "fm_co2": qv.fm_co2,
-            "fm_co3": qv.fm_co3,
-             "status":qv.status
-        })
 
-    
-    return Response({"msg":"all details view successfully",
-                    "product":prod,
-                    "qa":qa_details
-                    })
 
+#account
 
 @api_view(['POST'])
 def add_account(request):
+    # schedule_processs_id=request.data.get("schedule_processs")
+    product_id = request.data.get("product_id")
     inv_on = request.data.get("inv_on")
     Date = request.data.get("Date")
     Amount = request.data.get("Amount")
@@ -501,10 +568,32 @@ def add_account(request):
     process_approve = request.data.get("process_approve")
     remark = request.data.get("remark")
 
-    if not inv_on or not Date or not Amount or not mode_of_pay or not mat_inspected or not mat_received or  not process_plan or not process_approve or not remark:
-        return Response({"msg":"data not found"})
+    # ✅ Validate required fields
+    required_fields = [
+        "product_id", "inv_on", "Date", "Amount", "mode_of_pay",
+        "mat_inspected", "mat_received", "process_plan", "process_approve", "remark"
+    ]
+    for field in required_fields:
+        if not request.data.get(field):
+            return Response({"msg": f"{field} is required."}, status=400)
+        
+    try:
+        # schedule_obj = schedule_process.objects.filter(product_id__product_plan_id__id=product_id).first()
+        schedule_obj = schedule_process.objects.filter(product_id=product_id).first()
+        if not schedule_obj:
+            return Response({"msg": f"No schedule_process found for product_id {product_id}."}, status=404)
+    except Exception as e:
+        return Response({"msg": f"Error while fetching schedule_process: {str(e)}"}, status=500)
+
+
+
+    # if not inv_on or not Date or not Amount or not mode_of_pay or not mat_inspected or not mat_received or  not process_plan or not process_approve or not remark:
+    #     return Response({"msg":"data not found"})
+    
+    # schedule_obj = schedule_process.objects.get(id=schedule_processs_id)
     
     acc = account_page.objects.create(
+        schedule_processs=schedule_obj,
         inv_on=inv_on,
         Date=Date,
         Amount=Amount,
@@ -513,11 +602,17 @@ def add_account(request):
         mat_received=mat_received,
         process_plan=process_plan,
         process_approve=process_approve,
-        remark=remark
-
+        remark=remark,
+        status="complete" 
     )
+
+    # ✅ Update schedule_process status
+    schedule_obj.status = "complete"
+    schedule_obj.save()
+
     return Response({
         "msg":"account page create successfully",
+        "schedule_processs": schedule_obj.id if schedule_obj else None,
         "inv_on":inv_on,
         "Date":Date,
         "Amount":Amount,
@@ -526,9 +621,8 @@ def add_account(request):
         "mat_received":mat_received,
         "process_plan":process_plan,
         "process_approve":process_approve,
-        "remark":remark
+        "remark":remark,
         },status=200)
-
 
 @api_view(['GET'])
 def account_view(request):
@@ -550,6 +644,25 @@ def account_view(request):
                     "remark":show.remark
                 })
         return Response(view)
+
+#admin page
+# @api_view(['GET'])
+# def get_role_count(request):
+#     count_role =role1.objects.count()
+#     count_qa =QA.objects.count()
+#     count_product =product.objects.count()
+#     count_accountent=accountent.objects.count()
+#     return Response({"count":count_role,
+#                      "count_QA":count_qa,
+#                      "count_product":count_product,
+#                      "count_accountent":count_accountent
+#                      },status=200)
+
+# @api_view(['GET'])
+# def total_product(request):
+#     count_product=product_details.objects.count()
+#     return Response({"Total Product":count_product},status=200)  
+
 #admin page
 @api_view(['GET'])
 def get_role_count(request):
@@ -557,23 +670,59 @@ def get_role_count(request):
     count_qa =QA.objects.count()
     count_product =product.objects.count()
     count_accountent=accountent.objects.count()
-    count_product_total=product_details.objects.count()
-    return Response({"count":count_role,
-                     "count_QA":count_qa,
-                     "count_product":count_product,
-                     "count_accountent":count_accountent,
-                     "Total Product":count_product_total
+    Total_product=product_details.objects.count()
+    return Response({
+        "count":count_role,
+        "count_QA":count_qa,
+        "count_product":count_product,
+        "count_accountent":count_accountent,
+        "Total Product":Total_product
                      },status=200)
 
 
-            
 
-
-    
-
-
-#admin page
 @api_view(['GET'])
-def get_all_details(request):
-    return Response("successfully get all details")
-            
+def over_all_details(request):
+    product_details_qs = product_details.objects.all()
+    product_options_qs = product_options.objects.all()
+    plan_product_qs = plan_product.objects.all()
+    schedule_qs = schedule.objects.all()
+    schedule_process_qs = schedule_process.objects.all()
+    account_page_qs = account_page.objects.all()
+    product_material_qs = product_material.objects.all()
+
+    product_details_list = [
+        {
+            "Company_name": pro.Company_name,
+            "serial_number": pro.serial_number,
+            "date": pro.date,
+            "Customer_name": pro.Customer_name,
+            "Customer_No": pro.Customer_No,
+            "Customer_date": pro.Customer_date,
+            "mobile": pro.mobile
+        }
+        for pro in product_details_qs
+    ]
+
+
+    product_material_list = [
+        {
+            "material_Description": mat.material_Description,
+            "Quantity": mat.Quantity,
+            "Remarks": mat.Remarks
+        }
+        for mat in product_material_qs
+    ]
+
+
+    response_data = {
+        "product_details": product_details_list,
+        "product_materials": product_material_list,
+        "product_options": list(product_options_qs.values()),
+        "plan_products": list(plan_product_qs.values()),
+        "schedules": list(schedule_qs.values()),
+        "schedule_processes": list(schedule_process_qs.values()),
+        "account_pages": list(account_page_qs.values())
+    }
+
+    return Response(response_data)

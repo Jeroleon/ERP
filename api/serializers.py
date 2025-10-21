@@ -62,6 +62,3 @@ class account_pageSerializer(serializers.ModelSerializer):
     class Meta:
         model = account_page
         fields ="__all__"
-
-
-
